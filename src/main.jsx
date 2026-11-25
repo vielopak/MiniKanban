@@ -39,7 +39,9 @@ function App() {
 
   if (!session) return <LoginScreen onLogin={(email, password) => service.signIn(email, password)} />;
 
-  return <BoardScreen service={taskService} onSignOut={async () => {
+  const username = session.user?.email?.split('@')[0] || '';
+
+  return <BoardScreen username={username} service={taskService} onSignOut={async () => {
     try {
       await service.signOut();
     } catch {

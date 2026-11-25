@@ -1,5 +1,5 @@
 # F03 · Dodawanie
-**Status:** do zrobienia · **Priorytet:** MVP-1 · **Złożoność:** wysoka → Wysoki — dostęp, zapis lub złożone przypadki brzegowe.
+**Status:** w toku — formularz, walidacja i adapter zapisu zaimplementowane; migracja i testy integracyjne wymagają jeszcze weryfikacji · **Priorytet:** MVP-1 · **Złożoność:** wysoka → Wysoki — dostęp, zapis lub złożone przypadki brzegowe.
 **Zależy od:** F02 · **Źródło:** brief, specyfikacja sekcje 10–11, decyzje właściciela.
 
 ## Do przeczytania
@@ -24,4 +24,11 @@ P1; wyłącznie fikcyjne konta A i B. Nie logować treści zadań, danych kont a
 
 ## Jak sprawdzić ręcznie
 Na fikcyjnych kontach A i B wykonaj kryteria, sprawdź błąd połączenia i ponowny odczyt; polecenia i dokładny przebieg przygotuje plan Fazy A.
+
+## Stan implementacji
+- Dodano formularz tematu, opisu i opcjonalnego terminu; zapisuje pojedyncze zadanie, status i właściciel pochodzą z domyślnych wartości bazy i sesji. Błąd zachowuje formularz, a blokada w locie zapobiega powtórnemu wysłaniu.
+- Wspólna walidacja w `src/domain/taskValidation.js` wymaga litery lub cyfry w obu tekstach, przycina otaczające spacje i sprawdza rzeczywistą datę kalendarzową. Adapter ponawia walidację przed zapisem; ograniczenia bazy robią to samo poza UI.
+- Migracja `20261125140000_f03_create_tasks.sql` przyznaje INSERT roli `authenticated` i dopuszcza zapis tylko z `owner_id` równym `auth.uid()`; wartości właściciela, statusu i znaczników czasu nie pochodzą z formularza.
+- Testy jednostkowe obejmują walidację, polskie znaki, daty, kontrakt zapisu i błędy. Rozszerzono `npm run test:rls` o sesje A/B i anonimowy insert; właściciel musi uruchomić ten test po zastosowaniu migracji w potwierdzonym projekcie testowym.
+- F02 pozostaje w toku zgodnie z decyzją właściciela; ręczne sprawdzenie tablicy zostanie wznowione po implementacji F03.
 

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { groupTasksByStatus, TASK_STATUSES } from '../../domain/tasks.js';
+import { validateTaskDraft } from '../../domain/taskValidation.js';
 
 function formatDate(value) {
   if (!value) return null;
@@ -7,7 +8,7 @@ function formatDate(value) {
   return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 }
 
-function TaskDetails({ task, onBack }) {
+function TaskDetails({ task, onBack, onEdit, onDelete, deleting, deleteError }) {
   return (
     <section className="task-detail-view" aria-labelledby="task-detail-title">
       <button className="button-ghost back-button" type="button" onClick={onBack}>← Wróć do tablicy</button>
@@ -20,19 +21,149 @@ function TaskDetails({ task, onBack }) {
           <div><dt>Utworzono</dt><dd>{formatDate(task.created_at)}</dd></div>
           <div><dt>Ostatnia zmiana</dt><dd>{formatDate(task.updated_at)}</dd></div>
         </dl>
+        {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
+        <div className="task-detail-actions">
+          <button className="button-primary" type="button" onClick={onEdit}>Edytuj</button>
+          <button className="button-danger" type="button" onClick={onDelete} disabled={deleting}>{deleting ? 'Usuwanie…' : 'Usuń zadanie'}</button>
+        </div>
       </article>
     </section>
   );
 }
 
-export function BoardScreen({ service, onSignOut, signOutError, onClearSignOutError }) {
+function TaskEditForm({ task, onSave, onCancel }) {
+  const [draft, setDraft] = useState({
+    title: task.title,
+    description: task.description,
+    dueDate: task.due_date || '',
+    status: task.status,
+  });
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const saveInFlight = useRef(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (saveInFlight.current) return;
+    const validationError = validateTaskDraft(draft);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    setError('');
+    saveInFlight.current = true;
+    setSaving(true);
+    try {
+      await onSave(draft);
+    } catch {
+      setError('Nie udało się zapisać zmian. Sprawdź połączenie i spróbuj ponownie.');
+    } finally {
+      saveInFlight.current = false;
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="glass task-edit" aria-labelledby="task-edit-title">
+      <h1 id="task-edit-title">Edytuj zadanie</h1>
+      <form onSubmit={submit}>
+        <label htmlFor="edit-task-title">Temat</label>
+        <input id="edit-task-title" name="title" value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} required disabled={saving} />
+        <label htmlFor="edit-task-description">Opis</label>
+        <textarea id="edit-task-description" name="description" value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} required disabled={saving} />
+        <label htmlFor="edit-task-due-date">Termin (opcjonalnie)</label>
+        <input id="edit-task-due-date" name="dueDate" type="date" value={draft.dueDate} onChange={(event) => setDraft((current) => ({ ...current, dueDate: event.target.value }))} disabled={saving} />
+        <label htmlFor="edit-task-status">Status</label>
+        <select id="edit-task-status" name="status" value={draft.status} onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value }))} disabled={saving}>
+          {TASK_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
+        </select>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="task-create-actions">
+          <button className="button-primary" type="submit" disabled={saving}>{saving ? 'Zapisywanie…' : 'Zapisz zmiany'}</button>
+          <button className="button-ghost" type="button" onClick={onCancel} disabled={saving}>Anuluj</button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+export function BoardScreen({ username, service, onSignOut, signOutError, onClearSignOutError }) {
   const [tasks, setTasks] = useState([]);
   const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [draft, setDraft] = useState({ title: '', description: '', dueDate: '' });
+  const [createError, setCreateError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const saveInFlight = useRef(false);
+  const [editingTaskId, setEditingTaskId] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const deleteInFlight = useRef(false);
   const columns = useMemo(() => groupTasksByStatus(tasks), [tasks]);
   const selectedTask = tasks.find((task) => task.id === selectedTaskId);
+
+  async function submitNewTask(event) {
+    event.preventDefault();
+    if (saveInFlight.current) return;
+    const validationError = validateTaskDraft(draft);
+    if (validationError) {
+      setCreateError(validationError);
+      return;
+    }
+    setCreateError('');
+    saveInFlight.current = true;
+    setSaving(true);
+    try {
+      const created = await service.createTask(draft);
+      setTasks((current) => [...current, created]);
+      setError('');
+      setDraft({ title: '', description: '', dueDate: '' });
+      setShowCreateForm(false);
+    } catch {
+      setCreateError('Nie udało się zapisać zadania. Sprawdź połączenie i spróbuj ponownie.');
+    } finally {
+      saveInFlight.current = false;
+      setSaving(false);
+    }
+  }
+
+  function cancelNewTask() {
+    if (saving) return;
+    setCreateError('');
+    setDraft({ title: '', description: '', dueDate: '' });
+    setShowCreateForm(false);
+  }
+
+  async function saveTaskChanges(draft) {
+    const updated = await service.updateTask(selectedTask.id, draft);
+    setTasks((current) => current.map((task) => task.id === updated.id ? updated : task));
+    setEditingTaskId(null);
+  }
+
+  async function deleteSelectedTask() {
+    if (deleteInFlight.current || !selectedTask) return;
+    deleteInFlight.current = true;
+    if (!window.confirm('Czy na pewno chcesz usunąć to zadanie?')) {
+      deleteInFlight.current = false;
+      return;
+    }
+    setDeleteError('');
+    setDeleting(true);
+    try {
+      await service.deleteTask(selectedTask.id);
+      setTasks((current) => current.filter((task) => task.id !== selectedTask.id));
+      setSelectedTaskId(null);
+      setEditingTaskId(null);
+    } catch {
+      setDeleteError('Nie udało się usunąć zadania. Sprawdź połączenie i spróbuj ponownie.');
+    } finally {
+      deleteInFlight.current = false;
+      setDeleting(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -54,15 +185,36 @@ export function BoardScreen({ service, onSignOut, signOutError, onClearSignOutEr
         <header className="board-header">
           <div>
             <p className="eyebrow">MiniKanban</p>
-            <h1>Twoje zadania</h1>
+            <h1>Twoje zadania{username ? ` (${username})` : ''}</h1>
           </div>
-          <button className="button-ghost signout-button" type="button" onClick={async () => {
-            onClearSignOutError();
-            await onSignOut();
-          }}>Wyloguj</button>
+          <div className="board-header-actions">
+            <button className="button-primary" type="button" onClick={() => { setCreateError(''); setShowCreateForm(true); }} disabled={showCreateForm}>Dodaj zadanie</button>
+            <button className="button-ghost signout-button" type="button" onClick={async () => {
+              onClearSignOutError();
+              await onSignOut();
+            }}>Wyloguj</button>
+          </div>
         </header>
 
         {signOutError && <p className="form-error board-error" role="alert">{signOutError}</p>}
+        {showCreateForm && (
+          <section className="glass task-create" aria-labelledby="task-create-title">
+            <h2 id="task-create-title">Nowe zadanie</h2>
+            <form onSubmit={submitNewTask}>
+              <label htmlFor="new-task-title">Temat</label>
+              <input id="new-task-title" name="title" value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} required disabled={saving} />
+              <label htmlFor="new-task-description">Opis</label>
+              <textarea id="new-task-description" name="description" value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} required disabled={saving} />
+              <label htmlFor="new-task-due-date">Termin (opcjonalnie)</label>
+              <input id="new-task-due-date" name="dueDate" type="date" value={draft.dueDate} onChange={(event) => setDraft((current) => ({ ...current, dueDate: event.target.value }))} disabled={saving} />
+              {createError && <p className="form-error" role="alert">{createError}</p>}
+              <div className="task-create-actions">
+                <button className="button-primary" type="submit" disabled={saving}>{saving ? 'Zapisywanie…' : 'Zapisz zadanie'}</button>
+                <button className="button-ghost" type="button" onClick={cancelNewTask} disabled={saving}>Anuluj</button>
+              </div>
+            </form>
+          </section>
+        )}
         {loading && <section className="glass board-message" role="status">Wczytywanie tablicy…</section>}
         {!loading && error && (
           <section className="glass board-message" role="alert">
@@ -76,7 +228,19 @@ export function BoardScreen({ service, onSignOut, signOutError, onClearSignOutEr
             <p>Gdy dodasz zadania, pojawią się w odpowiednich kolumnach tablicy.</p>
           </section>
         )}
-        {!loading && !error && selectedTask && <TaskDetails task={selectedTask} onBack={() => setSelectedTaskId(null)} />}
+        {!loading && !error && selectedTask && editingTaskId === selectedTask.id && (
+          <TaskEditForm task={selectedTask} onSave={saveTaskChanges} onCancel={() => setEditingTaskId(null)} />
+        )}
+        {!loading && !error && selectedTask && editingTaskId !== selectedTask.id && (
+          <TaskDetails
+            task={selectedTask}
+            onBack={() => { setSelectedTaskId(null); setDeleteError(''); }}
+            onEdit={() => setEditingTaskId(selectedTask.id)}
+            onDelete={deleteSelectedTask}
+            deleting={deleting}
+            deleteError={deleteError}
+          />
+        )}
         {!loading && !error && !selectedTask && (
           <div className="board-columns" aria-label="Kolumny tablicy zadań">
             {TASK_STATUSES.map((status) => (
@@ -91,7 +255,7 @@ export function BoardScreen({ service, onSignOut, signOutError, onClearSignOutEr
                   <ul className="task-list">
                     {columns[status].map((task) => (
                       <li key={task.id}>
-                        <button className="task-card" type="button" onClick={() => setSelectedTaskId(task.id)}>
+                        <button className="task-card" type="button" onClick={() => { setSelectedTaskId(task.id); setEditingTaskId(null); setDeleteError(''); }}>
                           <span className="task-card-title">{task.title}</span>
                           {task.description && <span className="task-card-description">{task.description}</span>}
                           {task.due_date && <span className="task-card-date">Termin: {formatDate(task.due_date)}</span>}

@@ -33,7 +33,7 @@ Realtime: po zdarzeniu dotyczącym własnego zadania ponownie odczytać autoryzo
 
 ## Kolejność i prace według kart
 
-Statusy: F00 zrobione i zweryfikowane; F01 zrobione; F02 w toku; F03–F06 do zrobienia; F07 poza MVP. Każda karta kończy się testami, aktualizacją README i planu oraz niezależną Fazą C.
+Statusy: F00 zrobione i zweryfikowane; F01 zrobione; F02 w toku (ręczne sprawdzenie widoku odłożone do czasu implementacji F03); F03 w toku; F04 w toku; F05–F06 do zrobienia; F07 poza MVP. Każda karta kończy się testami, aktualizacją README i planu oraz niezależną Fazą C.
 
 ### F00 — fundament · Wysoki · zrobione i zweryfikowane
 `npm test`, `npm run build` i start Vite przeszły. Git ignoruje `.env` i `.env.local`; `.env.example` zawiera tylko puste wartości. Profil `.codex/config.toml` preferuje MXC i deklaruje odmowę odczytu plików środowiskowych. Test `codex sandbox -P minikanban` zwrócił `PROFILE_OK`; tymczasowa reguła deny dla publicznego `.env.example` dała odmowę odczytu (kod 1), a po jej usunięciu odczyt szablonu przeszedł (kod 0). Nie odczytywano rzeczywistych sekretów. Pierwsza próba starszego trybu elevated kończyła się błędem provisioningu; jawny test MXC poza zagnieżdżoną piaskownicą przeszedł.
@@ -60,17 +60,18 @@ Pliki: `src/features/auth/`, `src/services/auth/`, testy Auth i konfiguracja tes
 4. Testy jednostkowe i build przechodzą. Właściciel zgłosił powodzenie rozszerzonego `npm run test:rls`: A odczytał własne zadanie, B i klient anonimowy go nie odczytali, a skrypt usunął dane testowe. Pozostaje ręczne sprawdzenie widoku.
 Pliki: `src/features/board/`, `src/services/tasks/`, `src/domain/`, testy i migracja danych zadania.
 
-### F03 — dodawanie · Wysoki · do zrobienia
+### F03 — dodawanie · Wysoki · w toku
 1. Ustalić wspólną definicję liter/cyfr i zweryfikować jej równoważność w UI i bazie, w tym polskie litery.
-2. Dodać formularz, domyślne wartości po stronie bazy i pojedynczy zapis z ochroną przed podwójnym kliknięciem.
-3. Testować puste/punktuację/„ą”/cyfrę, daty, anulowanie, równość znaczników, awarię i próbę zapisu jako inne konto poza UI.
+2. Zrobione w kodzie: dodano formularz i walidację tekstu oraz daty, adapter pojedynczego zapisu, domyślne wartości bazy i blokadę podwójnego wysłania; migracja egzekwuje walidację i właściciela z sesji.
+3. Testy jednostkowe pokrywają walidację, polskie znaki, daty oraz błędy zapisu. Pozostaje zastosować migrację i uruchomić `npm run test:rls` na dwóch fikcyjnych kontach; sprawdzić zapis z/bez terminu, anulowanie, awarię i równość znaczników. Faza C po zamknięciu karty.
 Pliki: `src/features/tasks/`, adapter zadań, migracje i testy.
 
-### F04 — edycja i usuwanie zadania · Wysoki · do zrobienia
-1. Dodać formularz i walidację po stronie serwera, zachować datę utworzenia i ustawiać datę modyfikacji w bazie.
-2. Dodać potwierdzenie i usuwanie wyłącznie własnego zadania; anulowanie pozostawia je bez zmian.
-3. Testować nieudane zapisy i usunięcia, zachowanie formularza, przejścia, sortowanie i próby A/B poza UI.
-Pliki: `src/features/tasks/`, `src/features/board/`, adapter, migracje i testy.
+### F04 — edycja i usuwanie zadania · Wysoki · w toku
+1. Zrobione: dodano formularz edycji tematu, opisu, terminu i statusu; anulowanie nie zapisuje zmian, a błędy zachowują wpisane wartości.
+2. Zrobione: szczegóły zawierają potwierdzane usuwanie; adapter raportuje powodzenie dopiero po zwróceniu usuniętego wiersza.
+3. Migracja `20261125225851_f04_edit_delete_tasks.sql` ogranicza UPDATE do pól edytowalnych, egzekwuje własność przez RLS, blokuje zmianę `created_at` i ustawia `updated_at` triggerem. Zastosowano ją w potwierdzonym projekcie testowym.
+4. Testy jednostkowe i build przechodzą. Pozostaje uruchomić `npm run test:rls` z fikcyjnymi sesjami A/B oraz ręcznie sprawdzić anulowanie, błędy, przejście statusu i usuwanie. Faza C po zamknięciu karty.
+Pliki: `src/features/board/`, `src/services/tasks/`, `supabase/migrations/`, `scripts/test-rls.js` i testy.
 
 ### F05 — synchronizacja · Wysoki · do zrobienia
 1. Dodać generowaną w bazie wersję zadania i atomowy zapis warunkowy, wymuszony również poza UI; wszystkie zmiany zadania zwiększają wersję. Przy konflikcie zachować formularz i umożliwić odczyt (DEC-12).
@@ -97,7 +98,7 @@ F07, odzyskiwanie hasła, praca offline i dostosowywanie etapów zgodnie ze spec
 
 ## Następny krok
 
-Dokończyć F02 przez ręczne sprawdzenie widoku na fikcyjnym koncie: trzy kolumny, puste stany, sortowanie, otwieranie szczegółów, klawiatura i układ mobilny. Test integracyjny rzeczywistych sesji i sprzątania zakończył się powodzeniem. Żadnych prawdziwych danych ani wdrożenia produkcyjnego.
+Dokończyć F03: uruchomić testy jednostkowe i build, następnie zastosować migrację i uruchomić test RLS z dwiema fikcyjnymi sesjami. Ręczny test widoku F02 właściciel odłożył do czasu implementacji F03. Żadnych prawdziwych danych ani wdrożenia produkcyjnego.
 
 ## Pytania i blokady
 

@@ -14,9 +14,9 @@ Użytkownik loguje się na koncie założonym przez właściciela, dodaje zadani
 |---|---|---|---|---|
 | F00 | Fundament | MVP-1 | zrobione | PASS — raport Fazy C: `docs/weryfikacja/F00.md` |
 | F01 | Konto | MVP-1 | zrobione — logowanie, odczyt sesji, wylogowanie i izolacja dostępu | PASS funkcji: właściciel potwierdził obsługę logowania, wylogowania, błędów i brak hasła w logach; Auth blokuje hasła <6 znaków; test integracyjny potwierdził brak dostępu anonimowego, odmowę rejestracji, izolację A/B i sprzątnięcie danych. Po 150 błędnych hasłach w ciągu 5 minut z jednego IP poprawne hasło nadal pozwoliło się zalogować; wynik może odpowiadać domyślnemu limitowi tokenów Supabase i burstowi. |
-| F02 | Tablica i szczegóły | MVP-1 | w toku — trzy kolumny, sortowanie i widok szczegółów zaimplementowane | 8 testów jednostkowych i build przechodzą; migracja `tasks` z RLS zastosowana, właściciel potwierdził test A/B i klienta anonimowego wraz ze sprzątnięciem; ręczne sprawdzenie UI pozostaje do wykonania |
-| F03 | Dodawanie | MVP-1 | do zrobienia | nie wykonano |
-| F04 | Edycja i usuwanie zadania | MVP-1 | do zrobienia | nie wykonano |
+| F02 | Tablica i szczegóły | MVP-1 | w toku — trzy kolumny, sortowanie i widok szczegółów zaimplementowane | 8 testów jednostkowych i build przechodzą; migracja `tasks` z RLS zastosowana, właściciel potwierdził test A/B i klienta anonimowego wraz ze sprzątnięciem; ręczny test widoku odłożony do czasu implementacji F03 |
+| F03 | Dodawanie | MVP-1 | w toku — formularz, walidacja i adapter zapisu zaimplementowane | testy jednostkowe rozszerzone; migracja i test izolacji INSERT A/B/anonim wymagają jeszcze weryfikacji |
+| F04 | Edycja i usuwanie zadania | MVP-1 | w toku — formularz edycji, potwierdzane usuwanie i zabezpieczenia RLS dodane | 19 testów jednostkowych i build przechodzą; migracja zastosowana w projekcie testowym; integracyjny test A/B i ręczna kontrola UI pozostają |
 | F05 | Synchronizacja | MVP-1 | do zrobienia | nie wykonano |
 | F06 | Przypomnienia | MVP-1 | do zrobienia | nie wykonano |
 | F07 | Usuwanie konta i danych | Później | poza MVP | nie wykonano |
@@ -25,7 +25,7 @@ Użytkownik loguje się na koncie założonym przez właściciela, dodaje zadani
 Brak zmian względem bieżącej wersji specyfikacji.
 
 ## Znane ograniczenia
-MVP nie jest zbudowane. Wyników scenariuszy testu prototypu nie zapisano. Konta wymagają ręcznego założenia przez właściciela; usuwanie konta i danych (F07) pozostaje poza MVP. Minimum 6 znaków jest krótsze niż rekomendowane przez Supabase 8; przed prawdziwymi danymi trzeba ponownie ocenić to ryzyko. Po 150 błędnych hasłach w 5 minut z jednego IP poprawne hasło nadal pozwoliło się zalogować. Supabase dokumentuje domyślny limit endpointu tokenów 150 żądań na 5 minut i burst do 30; bieżących ustawień projektu nie sprawdzono, a ich wystarczalność trzeba ocenić przed prawdziwymi danymi.
+MVP nie jest zbudowane. F02 nadal wymaga ręcznej weryfikacji widoku; właściciel odłożył ją do czasu implementacji F03. F03 ma formularz, adapter i migrację w repozytorium, ale migrację/test RLS INSERT należy jeszcze sprawdzić. Wyników scenariuszy testu prototypu nie zapisano. Konta wymagają ręcznego założenia przez właściciela; usuwanie konta i danych (F07) pozostaje poza MVP. Minimum 6 znaków jest krótsze niż rekomendowane przez Supabase 8; przed prawdziwymi danymi trzeba ponownie ocenić to ryzyko. Po 150 błędnych hasłach w 5 minut z jednego IP poprawne hasło nadal pozwoliło się zalogować. Supabase dokumentuje domyślny limit endpointu tokenów 150 żądań na 5 minut i burst do 30; bieżących ustawień projektu nie sprawdzono, a ich wystarczalność trzeba ocenić przed prawdziwymi danymi.
 
 ## Bezpieczeństwo i dane
 Poziom P1. Bramka prawdziwych danych pozostaje zamknięta: F07 jest poza MVP, a przed użyciem prawdziwych danych należy ją wdrożyć i sprawdzić wraz z pozostałymi warunkami bramki. Do tego czasu używać wyłącznie fikcyjnych danych i kont testowych. Weryfikacja MVP niewykonana.

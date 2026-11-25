@@ -1,5 +1,5 @@
 # F04 · Edycja i usuwanie zadania
-**Status:** do zrobienia · **Priorytet:** MVP-1 · **Złożoność:** wysoka → Wysoki — aktualizacja i trwałe usunięcie danych użytkownika.
+**Status:** w toku — formularz, adapter i polityki bazy zaimplementowane; ręczne i integracyjne testy pozostają · **Priorytet:** MVP-1 · **Złożoność:** wysoka → Wysoki — aktualizacja i trwałe usunięcie danych użytkownika.
 **Zależy od:** F03 · **Źródło:** brief, DEC-2.
 
 ## Do przeczytania
@@ -23,3 +23,10 @@ P1; wyłącznie fikcyjne konta A i B. Nie logować treści zadań, danych kont a
 
 ## Jak sprawdzić ręcznie
 Na fikcyjnych kontach A i B wykonaj edycję, anulowanie oraz usunięcie; sprawdź, że konto B nie może wykonać żadnej z tych operacji dla zadania A.
+
+## Stan implementacji
+- Formularz edycji zachowuje istniejące wartości i pozwala zmienić temat, opis, termin oraz status. Wspólna walidacja z F03 obowiązuje również przy edycji.
+- Szczegóły mają przyciski „Edytuj” i „Usuń”. Usunięcie wymaga potwierdzenia; anulowanie zostawia widok bez zmian, a blokada w locie zapobiega wielokrotnemu żądaniu.
+- Adapter nie wysyła `owner_id`, `created_at` ani `updated_at`. Polityki RLS ograniczają UPDATE i DELETE do właściciela; grant UPDATE obejmuje wyłącznie temat, opis, termin i status. Trigger bazy aktualizuje `updated_at`.
+- Migracja `20261125225851_f04_edit_delete_tasks.sql` została zastosowana w projekcie testowym. Sprawdzenie metadanych potwierdziło polityki właściciela, zakaz zmiany `created_at`, trigger i brak DELETE dla anon.
+- `npm test` przechodzi (19/19), build produkcyjny przechodzi. Rozszerzono `npm run test:rls` o edycję/usuwanie i próby konta B oraz klienta anonimowego; pełnego testu A/B i ręcznych scenariuszy UI nie wykonano jeszcze.

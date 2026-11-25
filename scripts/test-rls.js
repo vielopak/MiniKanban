@@ -86,8 +86,38 @@ try {
     title: 'F02 test',
     description: 'Fikcyjny zasób testowy',
     status: 'Nowe',
-  }).select('id, owner_id').single();
+  }).select('id, owner_id, created_at, updated_at').single();
   if (taskInsert.error || taskInsert.data?.owner_id !== accounts[0].userId) throw new Error('Nie udało się utworzyć zadania testowego.');
+
+  const ownedTaskId = randomUUID();
+  taskIds.push(ownedTaskId);
+  const ownerInsert = await accounts[0].client.from('tasks').insert({
+    id: ownedTaskId,
+    title: 'F03 test',
+    description: 'Fikcyjny opis testowy',
+  }).select('id, owner_id, status, created_at, updated_at').single();
+  if (ownerInsert.error || ownerInsert.data?.owner_id !== accounts[0].userId || ownerInsert.data?.status !== 'Nowe' || ownerInsert.data?.created_at !== ownerInsert.data?.updated_at) {
+    throw new Error('Konto A nie utworzyło zadania z domyślnymi polami sesji i bazy.');
+  }
+
+  const forgedTaskId = randomUUID();
+  taskIds.push(forgedTaskId);
+  const forgedInsert = await accounts[1].client.from('tasks').insert({
+    id: forgedTaskId,
+    owner_id: accounts[0].userId,
+    title: 'F03 test B',
+    description: 'Fikcyjna próba obcego właściciela',
+  }).select('id');
+  if (!forgedInsert.error || forgedInsert.data?.length) throw new Error('Konto B przypisało zadanie do konta A.');
+
+  const anonymousTaskId = randomUUID();
+  taskIds.push(anonymousTaskId);
+  const anonymousTaskInsert = await anonymous.from('tasks').insert({
+    id: anonymousTaskId,
+    title: 'F03 test anon',
+    description: 'Fikcyjna próba anonimowa',
+  }).select('id');
+  if (!anonymousTaskInsert.error || anonymousTaskInsert.data?.length) throw new Error('Klient anonimowy utworzył zadanie.');
 
   const taskReadA = await accounts[0].client.from('tasks').select('id').eq('id', taskId);
   const taskReadB = await accounts[1].client.from('tasks').select('id').eq('id', taskId);
@@ -95,6 +125,25 @@ try {
   if (taskReadA.error || taskReadA.data.length !== 1 || (!taskReadB.error && taskReadB.data.length !== 0) || (!anonymousTaskRead.error && anonymousTaskRead.data.length !== 0)) {
     throw new Error('Test odczytu zadania poza interfejsem nie przeszedł.');
   }
+
+  const ownerTaskUpdate = await accounts[0].client.from('tasks').update({ title: 'F04 test zmieniony' })
+    .eq('id', taskId).select('id, owner_id, title, created_at, updated_at').single();
+  if (ownerTaskUpdate.error || !ownerTaskUpdate.data?.updated_at || ownerTaskUpdate.data?.owner_id !== accounts[0].userId || ownerTaskUpdate.data?.title !== 'F04 test zmieniony' || ownerTaskUpdate.data?.created_at !== taskInsert.data.created_at || new Date(ownerTaskUpdate.data.updated_at) <= new Date(taskInsert.data.updated_at)) {
+    throw new Error('Konto A nie zaktualizowało własnego zadania poprawnie.');
+  }
+
+  const foreignTaskUpdate = await accounts[1].client.from('tasks').update({ title: 'F04 niedozwolona zmiana' })
+    .eq('id', taskId).select('id');
+  const foreignTaskDelete = await accounts[1].client.from('tasks').delete().eq('id', taskId).select('id');
+  const anonymousTaskUpdate = await anonymous.from('tasks').update({ title: 'F04 anonimowa zmiana' }).eq('id', taskId).select('id');
+  const anonymousTaskDelete = await anonymous.from('tasks').delete().eq('id', taskId).select('id');
+  const taskStillOwned = await accounts[0].client.from('tasks').select('id, title').eq('id', taskId).single();
+  if ((!foreignTaskUpdate.error && foreignTaskUpdate.data.length !== 0) || (!foreignTaskDelete.error && foreignTaskDelete.data.length !== 0) || (!anonymousTaskUpdate.error && anonymousTaskUpdate.data.length !== 0) || (!anonymousTaskDelete.error && anonymousTaskDelete.data.length !== 0) || taskStillOwned.error || taskStillOwned.data?.title !== 'F04 test zmieniony') {
+    throw new Error('Konto B lub klient anonimowy zmienił albo usunął zadanie A.');
+  }
+
+  const ownerTaskDelete = await accounts[0].client.from('tasks').delete().eq('id', taskId).select('id');
+  if (ownerTaskDelete.error || ownerTaskDelete.data.length !== 1) throw new Error('Konto A nie usunęło własnego zadania poprawnie.');
 
   const anonymousReadRecord = await anonymous.from('f00_isolation_probe').select('id').in('id', accounts.map((account) => account.recordId));
   const anonymousUpdate = await anonymous.from('f00_isolation_probe').update({ marker: 'f00-anonymous' }).eq('id', accounts[0].recordId).select('id');
