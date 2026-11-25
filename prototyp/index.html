@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiniKanban — Twoje zadania</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;color:#f6f5ff;background:#0b1326}*{box-sizing:border-box}body{margin:0;min-height:100vh;line-height:1.5;background:radial-gradient(ellipse at 8% 0%,#702c8c 0,transparent 42%),radial-gradient(ellipse at 98% 55%,#872e69 0,transparent 42%),linear-gradient(140deg,#101831,#243c77 52%,#221735);background-attachment:fixed}header{border-bottom:1px solid #ffffff26;background:#ffffff09;backdrop-filter:blur(20px)}.bar,main,footer{max-width:1320px;margin:auto;padding-left:40px;padding-right:40px}.bar{padding-top:22px;padding-bottom:22px;font-weight:750;letter-spacing:.02em}.mark{color:#ffc2e4;margin-right:10px}main{padding-top:66px;padding-bottom:90px}footer{padding-bottom:32px;color:#d9dced;font-size:13px}h1,h2,p{margin-top:0}h1{font-size:clamp(32px,4vw,48px);line-height:1.12;letter-spacing:-.04em;margin-bottom:12px}h2{font-size:16px;margin-bottom:0}.muted{color:#d9dced}.top{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:44px}.top p{margin:0}.button,button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 24px;border:1px solid transparent;border-radius:24px;background:#fff;color:#242535;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}.button:hover,button:hover{background:#e2e2e2}.secondary{background:#ffffff12;border-color:#ffffff33;color:#fff}.secondary:hover{background:#ffffff26}a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #ffd8e7;outline-offset:3px}.intro{margin-bottom:20px;font-size:14px}.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}.glass{border:1px solid #ffffff33;border-radius:16px;background:#ffffff1a;backdrop-filter:blur(20px);box-shadow:0 8px 32px #0000001a}.column{min-height:320px;padding:22px}.column-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:24px}.column-title h2:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#d6c9ff;margin-right:10px}.column:nth-child(2) h2:before{background:#a4d7ff}.column:nth-child(3) h2:before{background:#ffbbd9}.count{border-radius:999px;padding:2px 10px;background:#ffffff1c;font-size:13px}.task{display:block;padding:20px;margin-bottom:12px;color:inherit;text-decoration:none;background:#ffffff12;overflow-wrap:anywhere;transition:background .15s,transform .15s}.task:hover{background:#ffffff26;transform:translateY(-2px)}.task-title{font-size:17px;font-weight:700}.meta{margin-top:14px;color:#e2e8f0;font-size:13px;line-height:1.7}.empty{color:#d9dced;font-size:14px}.back{display:inline-block;color:#e2e8f0;margin-bottom:24px}form{max-width:680px;margin-top:28px;padding:30px;background:#ffffff26!important;backdrop-filter:blur(40px)!important}label{display:block;margin-bottom:8px;font-weight:650}.field{margin-bottom:24px}input,textarea,select{width:100%;padding:12px 16px;border:1px solid #ffffff66;border-radius:16px;background:#ffffff1a;color:#fff;font:inherit}textarea{min-height:120px;resize:vertical}select option{background:#171f33;color:#fff}.error{margin:6px 0 0;color:#ffd8d4;font-size:14px}.hint{color:#e2e8f0;font-size:14px}.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}.notice{margin-bottom:24px;padding:12px 16px;border:1px solid #ffffff55;border-radius:12px;background:#ffffff1a}.notice.error-notice{border-color:#ffb4ab;background:#69000599}.map{max-width:680px;padding:24px}.map h2{margin-top:24px}.map a:not(.button){color:#fff}@media(max-width:700px){.bar,main,footer{padding-left:20px;padding-right:20px}main{padding-top:40px}.top{align-items:stretch;flex-direction:column}.board{grid-template-columns:1fr}.column{min-height:0}form{padding:20px}}
+  </style>
+</head>
+<body>
+  <header><div class="bar"><span class="mark" aria-hidden="true">✦</span>MiniKanban</div></header>
+  <main id="app"></main>
+  <footer>Prototyp · Dane zapisywane w tej przeglądarce</footer>
+  <script>
+    'use strict';
+    const STORAGE_KEY = 'prototyp-lista-zadan-v2';
+    const STATUSES = ['Nowe', 'Realizowane', 'Wykonane'];
+    const EXAMPLES = [
+      { id: '1', topic: 'Naprawić gniazdko', description: 'Sprawdzić, co jest potrzebne do naprawy.', due: '2026-12-10', status: 'Nowe', created: '2026-11-01T10:15:30.125Z', modified: '2026-11-01T10:15:30.125Z' },
+      { id: '2', topic: 'Umówić przegląd roweru', description: 'Skontaktować się z serwisem.', due: '', status: 'Realizowane', created: '2026-11-02T08:30:12.345Z', modified: '2026-11-02T08:30:12.345Z' }
+    ];
+    const app = document.getElementById('app');
+    let tasks = [];
+    let notice = '';
+    let readError = false;
+
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      tasks = stored === null ? EXAMPLES.map(task => ({ ...task })) : JSON.parse(stored);
+      if (!Array.isArray(tasks)) throw new Error('Nieprawidłowe dane');
+    } catch (error) {
+      tasks = [];
+      readError = true;
+    }
+
+    const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+    const showDate = value => value ? new Date(value + 'T12:00:00').toLocaleDateString('pl-PL') : '';
+    const showTime = value => {
+      const date = new Date(value);
+      return date.toLocaleString('pl-PL', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' + String(date.getMilliseconds()).padStart(3, '0');
+    };
+    function compareTasks(a, b) {
+      if (a.due && !b.due) return -1;
+      if (!a.due && b.due) return 1;
+      return (a.due || '').localeCompare(b.due || '') || b.modified.localeCompare(a.modified);
+    }
+    function saveTasks(next) {
+      try {
+        if (readError) return false;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        tasks = next;
+        return true;
+      } catch (error) { return false; }
+    }
+    function board() {
+      const ordered = [...tasks].sort(compareTasks);
+      return `<div class="top"><div><h1>Twoje zadania</h1><p class="muted">Zapisz to, o czym chcesz pamiętać.</p></div><a class="button" href="#nowe">+ Dodaj nowe zadanie</a></div>
+        ${notice ? `<p class="notice" role="status">${escapeHTML(notice)}</p>` : ''}
+        ${readError ? '<p class="notice error-notice" role="alert">Nie udało się odczytać danych w przeglądarce. Zapis jest niedostępny.</p>' : ''}
+        <p class="muted intro">Wybierz zadanie, aby zobaczyć jego szczegóły.</p><div class="board" aria-label="Tablica zadań">
+        ${STATUSES.map((status, index) => {
+          const items = ordered.filter(task => task.status === status);
+          return `<section class="glass column" aria-labelledby="column-${index}"><div class="column-title"><h2 id="column-${index}">${status}</h2><span class="count" aria-label="Liczba zadań: ${items.length}">${items.length}</span></div>
+            ${items.length ? items.map(task => `<a class="glass task" href="#szczegoly/${encodeURIComponent(task.id)}"><div class="task-title">${escapeHTML(task.topic)}</div><div class="meta">${task.due ? `Termin: ${escapeHTML(showDate(task.due))}<br>` : ''}Ostatnia zmiana: ${escapeHTML(showTime(task.modified))}</div></a>`).join('') : '<p class="empty">Brak zadań w tej kolumnie.</p>'}</section>`;
+        }).join('')}</div>`;
+    }
+    function details(task) {
+      return `<a class="back" href="#lista">← Wróć do listy</a><h1>Szczegóły zadania</h1><div class="glass map"><h2>Temat</h2><p>${escapeHTML(task.topic)}</p><h2>Opis</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHTML(task.description)}</p><h2>Termin</h2><p>${task.due ? escapeHTML(showDate(task.due)) : 'Brak terminu'}</p><h2>Status</h2><p>${escapeHTML(task.status)}</p><p class="hint">Utworzono: ${escapeHTML(showTime(task.created))}<br>Ostatnia zmiana: ${escapeHTML(showTime(task.modified))}</p><div class="actions"><a class="button" href="#edycja/${encodeURIComponent(task.id)}">Edytuj</a></div></div>`;
+    }
+    function taskForm(task) {
+      const editing = Boolean(task);
+      const values = task || { topic: '', description: '', due: '', status: 'Nowe' };
+      return `<a class="back" href="#lista">← Wróć do listy</a><h1>${editing ? 'Edytuj zadanie' : 'Nowe zadanie'}</h1><p class="muted">${editing ? 'Zmień dane zadania i zapisz zmiany.' : 'Zapisz, co chcesz zrobić później.'}</p>
+        <form class="glass" id="task-form" novalidate><div class="field"><label for="topic">Temat</label><input id="topic" name="topic" value="${escapeHTML(values.topic)}" aria-describedby="topic-error" required><p class="error" id="topic-error"></p></div>
+        <div class="field"><label for="description">Opis</label><textarea id="description" name="description" aria-describedby="description-error" required>${escapeHTML(values.description)}</textarea><p class="error" id="description-error"></p></div>
+        <div class="field"><label for="due">Termin <span class="muted">(opcjonalnie)</span></label><input id="due" name="due" type="date" value="${escapeHTML(values.due)}"></div>
+        ${editing ? `<div class="field"><label for="status">Status</label><select id="status" name="status">${STATUSES.map(status => `<option${status === values.status ? ' selected' : ''}>${status}</option>`).join('')}</select></div><p class="hint">Utworzono: ${escapeHTML(showTime(values.created))}<br>Ostatnia zmiana: ${escapeHTML(showTime(values.modified))}</p>` : '<p class="hint">Status nowego zadania: Nowe</p>'}
+        <p class="error" id="save-error" role="alert"></p><div class="actions"><button type="submit">Zapisz</button><a class="button secondary" href="${editing ? `#szczegoly/${encodeURIComponent(values.id)}` : `#lista`}">Anuluj</a></div></form>`;
+    }
+    function bindForm(original) {
+      document.getElementById('task-form').addEventListener('submit', event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        let firstInvalid = null;
+        for (const name of ['topic', 'description']) {
+          const field = form.elements[name];
+          const valid = /[\p{L}\p{N}]/u.test(field.value);
+          document.getElementById(name + '-error').textContent = valid ? '' : 'Wpisz co najmniej jedną literę lub cyfrę.';
+          field.setAttribute('aria-invalid', String(!valid));
+          if (!valid && !firstInvalid) firstInvalid = field;
+        }
+        if (firstInvalid) { firstInvalid.focus(); return; }
+        const now = new Date().toISOString();
+        const item = { id: original ? original.id : Date.now().toString(36) + Math.random().toString(36).slice(2), topic: form.elements.topic.value.trim(), description: form.elements.description.value.trim(), due: form.elements.due.value, status: original ? form.elements.status.value : 'Nowe', created: original ? original.created : now, modified: now };
+        const next = original ? tasks.map(task => task.id === original.id ? item : task) : [...tasks, item];
+        if (!saveTasks(next)) { document.getElementById('save-error').textContent = 'Nie udało się zapisać zadania w przeglądarce. Spróbuj ponownie.'; return; }
+        notice = original ? 'Zmiany zostały zapisane.' : 'Zadanie zostało dodane.';
+        location.hash = '#lista';
+      });
+    }
+    function map() {
+      return `<a class="back" href="#lista">← Wróć do listy</a><h1>Mapa prototypu</h1><p class="muted">Widok pomocniczy dla osoby prowadzącej test.</p><div class="glass map"><h2>Ekrany</h2><ul><li><a href="#lista">Lista zadań</a></li><li><a href="#nowe">Nowe zadanie</a></li>${tasks.length ? `<li><a href="#edycja/${encodeURIComponent(tasks[0].id)}">Edycja zadania</a></li>` : ''}</ul><h2>Przygotowanie testu</h2><p>Przywróć przykładowe zadania przed kolejnym testerem lub wyczyść listę, aby sprawdzić pusty stan.</p><div class="actions"><button id="reset" class="secondary">Przywróć przykładowe zadania</button><button id="clear" class="secondary">Wyczyść listę</button></div><p class="error" id="map-error" role="alert"></p></div>`;
+    }
+    function render() {
+      const route = location.hash || '#lista';
+      if (route === '#nowe') { app.innerHTML = taskForm(); bindForm(); }
+      else if (route.startsWith('#szczegoly/')) {
+        const task = tasks.find(item => encodeURIComponent(item.id) === route.slice(11));
+        if (task) app.innerHTML = details(task);
+        else app.innerHTML = '<h1>Nie znaleziono zadania</h1><p>To zadanie nie jest dostępne.</p><a class="button" href="#lista">Wróć do listy</a>';
+      } else if (route.startsWith('#edycja/')) {
+        const task = tasks.find(item => encodeURIComponent(item.id) === route.slice(8));
+        if (task) { app.innerHTML = taskForm(task); bindForm(task); }
+        else app.innerHTML = '<h1>Nie znaleziono zadania</h1><p>To zadanie nie jest dostępne.</p><a class="button" href="#lista">Wróć do listy</a>';
+      } else if (route === '#mapa') {
+        app.innerHTML = map();
+        const prepare = (next, message) => {
+          if (!saveTasks(next)) { document.getElementById('map-error').textContent = 'Nie udało się zapisać danych w przeglądarce.'; return; }
+          notice = message;
+          location.hash = '#lista';
+        };
+        document.getElementById('reset').addEventListener('click', () => prepare(EXAMPLES.map(task => ({ ...task })), 'Przywrócono przykładowe zadania.'));
+        document.getElementById('clear').addEventListener('click', () => prepare([], 'Lista została wyczyszczona.'));
+      } else { app.innerHTML = board(); notice = ''; }
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener('hashchange', render);
+    render();
+  </script>
+</body>
+</html>

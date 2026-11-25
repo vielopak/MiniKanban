@@ -1,0 +1,15 @@
+default_permissions = "minikanban"
+
+[features]
+prefer_mxc = true
+
+[permissions.minikanban]
+extends = ":workspace"
+
+[permissions.minikanban.filesystem.":workspace_roots"]
+".env" = "deny"
+".env.local" = "deny"
+".env.*.local" = "deny"
+".env.production" = "deny"
+".env.development" = "deny"
+".env.test" = "deny"

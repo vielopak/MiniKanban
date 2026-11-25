@@ -1,0 +1,6 @@
+# Konfiguracja wyłącznie dla lokalnego środowiska testowego.
+project_id = "minikanban"
+
+[auth.email]
+enable_confirmations = true
+otp_expiry = 3600
