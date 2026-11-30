@@ -73,11 +73,11 @@ Pliki: `src/features/tasks/`, adapter zadań, migracje i testy.
 4. Testy jednostkowe i build przechodzą. Pozostaje uruchomić `npm run test:rls` z fikcyjnymi sesjami A/B oraz ręcznie sprawdzić anulowanie, błędy, przejście statusu i usuwanie. Faza C po zamknięciu karty.
 Pliki: `src/features/board/`, `src/services/tasks/`, `supabase/migrations/`, `scripts/test-rls.js` i testy.
 
-### F05 — synchronizacja · Wysoki · do zrobienia
-1. Dodać generowaną w bazie wersję zadania i atomowy zapis warunkowy, wymuszony również poza UI; wszystkie zmiany zadania zwiększają wersję. Przy konflikcie zachować formularz i umożliwić odczyt (DEC-12).
-2. Dodać autoryzowaną subskrypcję, obsługę rozłączenia i ponowny odczyt; chronić niezapisany formularz.
-3. Przetestować dwa urządzenia jednego konta, konto B, zdarzenia, utratę połączenia i powrót oraz scenariusz konfliktu.
-Pliki: `src/services/realtime/`, adapter zadań, widoki, testy integracyjne i przeglądarkowe.
+### F05 — synchronizacja · Wysoki · implementacja gotowa, weryfikacja otwarta
+1. Zrobione i zastosowane w projekcie testowym `cullnxchimxdrgvnwfab`: migracja dodaje wersję generowaną przez bazę, atomowy RPC warunkuje zapis na oczekiwanej wersji, a trigger zwiększa wersję także przy aktualizacji poza UI. RLS pozostaje wymuszony jako `security invoker`; RPC nie omija reguł właściciela. Schemat i rejestr migracji potwierdzone po zastosowaniu.
+2. Zrobione w kodzie: klient subskrybuje zmiany tabeli przez kanał Realtime, po zdarzeniu ponownie pobiera autoryzowaną listę; status kanału sygnalizuje brak połączenia, a subskrypcja odtwarza się po powrocie połączenia. Otwartej edycji nie nadpisuje; konflikt zachowuje szkic i pozwala zamknąć szkic oraz odczytać aktualne dane.
+3. Testy jednostkowe: 21/21 PASS. Build niezweryfikowany: Vite otrzymał `EPERM` podczas zapisu konfiguracji tymczasowej pod `node_modules/.vite-temp`. Właściciel potwierdził, że po migracji logowanie prowadzi do tablicy. Właściciel zgłosił powodzenie testu izolacji i usunięcia danych testowych; nie traktować tego jako testu CAS ani synchronizacji Realtime. Pozostają testy CAS poza UI, synchronizacja dwóch urządzeń, DELETE, utrata i powrót połączenia oraz ręczna kontrola konfliktu i formularza. Faza C po tych krokach.
+Pliki: `src/services/tasks/`, `src/features/board/`, `supabase/migrations/20261130120000_f05_sync_tasks.sql` i testy.
 
 ### F06 — przypomnienia · Wysoki · do zrobienia
 1. Dodać ustawienie do formularzy i widok szczegółów; wymusić reguły aktywacji także poza UI.
@@ -98,7 +98,7 @@ F07, odzyskiwanie hasła, praca offline i dostosowywanie etapów zgodnie ze spec
 
 ## Następny krok
 
-Dokończyć F03: uruchomić testy jednostkowe i build, następnie zastosować migrację i uruchomić test RLS z dwiema fikcyjnymi sesjami. Ręczny test widoku F02 właściciel odłożył do czasu implementacji F03. Żadnych prawdziwych danych ani wdrożenia produkcyjnego.
+Dokończyć weryfikację F05: odblokować build Vite, następnie wykonać testy RLS/CAS na dwóch fikcyjnych kontach, sprawdzić synchronizację na dwóch urządzeniach, DELETE oraz rozłączenie i powrót. Ręczny test widoku F02 właściciel odłożył do czasu implementacji F03. Żadnych prawdziwych danych ani wdrożenia produkcyjnego.
 
 ## Pytania i blokady
 

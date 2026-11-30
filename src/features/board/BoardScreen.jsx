@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { groupTasksByStatus, TASK_STATUSES } from '../../domain/tasks.js';
 import { validateTaskDraft } from '../../domain/taskValidation.js';
+import { subscribeToTaskChanges } from '../../services/tasks/tasks.js';
 
 function formatDate(value) {
   if (!value) return null;
@@ -31,7 +32,7 @@ function TaskDetails({ task, onBack, onEdit, onDelete, deleting, deleteError }) 
   );
 }
 
-function TaskEditForm({ task, onSave, onCancel }) {
+function TaskEditForm({ task, onSave, onCancel, onReload }) {
   const [draft, setDraft] = useState({
     title: task.title,
     description: task.description,
@@ -41,6 +42,7 @@ function TaskEditForm({ task, onSave, onCancel }) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const saveInFlight = useRef(false);
+  const [conflict, setConflict] = useState(false);
 
   async function submit(event) {
     event.preventDefault();
@@ -55,8 +57,11 @@ function TaskEditForm({ task, onSave, onCancel }) {
     setSaving(true);
     try {
       await onSave(draft);
-    } catch {
-      setError('Nie udało się zapisać zmian. Sprawdź połączenie i spróbuj ponownie.');
+    } catch (saveError) {
+      if (saveError?.code === 'TASK_VERSION_CONFLICT') {
+        setConflict(true);
+        setError(saveError.message);
+      } else setError('Nie udało się zapisać zmian. Sprawdź połączenie i spróbuj ponownie.');
     } finally {
       saveInFlight.current = false;
       setSaving(false);
@@ -78,6 +83,7 @@ function TaskEditForm({ task, onSave, onCancel }) {
           {TASK_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
         </select>
         {error && <p className="form-error" role="alert">{error}</p>}
+        {conflict && <button className="button-ghost" type="button" onClick={onReload}>Odczytaj aktualną wersję</button>}
         <div className="task-create-actions">
           <button className="button-primary" type="submit" disabled={saving}>{saving ? 'Zapisywanie…' : 'Zapisz zmiany'}</button>
           <button className="button-ghost" type="button" onClick={onCancel} disabled={saving}>Anuluj</button>
@@ -101,6 +107,8 @@ export function BoardScreen({ username, service, onSignOut, signOutError, onClea
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [realtimeStatus, setRealtimeStatus] = useState('SUBSCRIBED');
+  const editDraftOpen = useRef(false);
   const deleteInFlight = useRef(false);
   const columns = useMemo(() => groupTasksByStatus(tasks), [tasks]);
   const selectedTask = tasks.find((task) => task.id === selectedTaskId);
@@ -138,7 +146,7 @@ export function BoardScreen({ username, service, onSignOut, signOutError, onClea
   }
 
   async function saveTaskChanges(draft) {
-    const updated = await service.updateTask(selectedTask.id, draft);
+    const updated = await service.updateTask(selectedTask.id, draft, selectedTask.version);
     setTasks((current) => current.map((task) => task.id === updated.id ? updated : task));
     setEditingTaskId(null);
   }
@@ -179,6 +187,14 @@ export function BoardScreen({ username, service, onSignOut, signOutError, onClea
     return () => { active = false; };
   }, [service, reload]);
 
+  useEffect(() => subscribeToTaskChanges(service.client, () => {
+    if (!editDraftOpen.current) setReload((count) => count + 1);
+  }, setRealtimeStatus), [service]);
+
+  useEffect(() => {
+    editDraftOpen.current = Boolean(editingTaskId);
+  }, [editingTaskId]);
+
   return (
     <main className="board-page">
       <div className="board-shell">
@@ -197,6 +213,7 @@ export function BoardScreen({ username, service, onSignOut, signOutError, onClea
         </header>
 
         {signOutError && <p className="form-error board-error" role="alert">{signOutError}</p>}
+        {realtimeStatus !== 'SUBSCRIBED' && <p className="form-error board-error" role="status">Synchronizacja jest chwilowo niedostępna. Trwa ponawianie połączenia…</p>}
         {showCreateForm && (
           <section className="glass task-create" aria-labelledby="task-create-title">
             <h2 id="task-create-title">Nowe zadanie</h2>
@@ -229,7 +246,7 @@ export function BoardScreen({ username, service, onSignOut, signOutError, onClea
           </section>
         )}
         {!loading && !error && selectedTask && editingTaskId === selectedTask.id && (
-          <TaskEditForm task={selectedTask} onSave={saveTaskChanges} onCancel={() => setEditingTaskId(null)} />
+          <TaskEditForm task={selectedTask} onSave={saveTaskChanges} onCancel={() => setEditingTaskId(null)} onReload={() => { setEditingTaskId(null); setReload((count) => count + 1); }} />
         )}
         {!loading && !error && selectedTask && editingTaskId !== selectedTask.id && (
           <TaskDetails
