@@ -41,7 +41,7 @@ function App() {
 
   const username = session.user?.email?.split('@')[0] || '';
 
-  return <BoardScreen username={username} service={taskService} onSignOut={async () => {
+  return <BoardScreen username={username} userId={session.user.id} service={taskService} onSignOut={async () => {
     try {
       await service.signOut();
     } catch {

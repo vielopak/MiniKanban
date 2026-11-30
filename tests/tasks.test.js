@@ -36,7 +36,7 @@ test('adapter odczytuje widoczne zadania bez przekazywania identyfikatora konta'
   assert.equal(await service.listTasks(), expected);
   assert.deepEqual(calls, [
     ['from', 'tasks'],
-    ['select', 'id,title,description,status,due_date,created_at,updated_at,version'],
+    ['select', 'id,title,description,status,due_date,reminder_days,reminder_active,created_at,updated_at,version'],
     ['eq', 'hidden', false],
   ]);
 });
@@ -57,8 +57,15 @@ test('walidacja wymaga litery lub cyfry w temacie i opisie oraz akceptuje polski
   assert.notEqual(validateTaskDraft({ title: 'Temat ą', description: '!!!' }), '');
   assert.equal(validateTaskDraft({ title: 'Naprawić lampę', description: 'Sprawdzić żarówkę 2' }), '');
   assert.deepEqual(normalizeTaskDraft({ title: '  Naprawić lampę ', description: ' Sprawdzić żarówkę ', dueDate: '' }), {
-    title: 'Naprawić lampę', description: 'Sprawdzić żarówkę', due_date: null,
+    title: 'Naprawić lampę', description: 'Sprawdzić żarówkę', due_date: null, reminder_days: null, reminder_active: false,
   });
+});
+
+test('walidacja przypomnienia blokuje nową aktywację bez właściwego terminu', () => {
+  assert.match(validateTaskDraft({ title: 'Temat', description: 'Opis', reminderActive: true }), /wymaga terminu/);
+  assert.match(validateTaskDraft({ title: 'Temat', description: 'Opis', dueDate: '2000-01-01', reminderDays: 0, reminderActive: true }), /po terminie/);
+  assert.match(validateTaskDraft({ title: 'Temat', description: 'Opis', dueDate: '2099-01-01', reminderDays: 0, reminderActive: true, status: 'Wykonane' }), /wykonanego/);
+  assert.equal(validateTaskDraft({ title: 'Temat', description: 'Opis', dueDate: '2000-01-01', reminderDays: 0, reminderActive: true, previousReminderActive: true }), '');
 });
 
 test('walidacja odrzuca nieistniejącą datę kalendarzową', () => {
@@ -79,8 +86,8 @@ test('adapter zapisuje tylko pola formularza i zwraca rekord z domyślnymi polam
   assert.equal(await service.createTask({ title: ' Zadanie ', description: ' Opis ', dueDate: '' }), created);
   assert.deepEqual(calls, [
     ['from', 'tasks'],
-    ['insert', { title: 'Zadanie', description: 'Opis', due_date: null }],
-    ['select', 'id,title,description,status,due_date,created_at,updated_at,version'],
+    ['insert', { title: 'Zadanie', description: 'Opis', due_date: null, reminder_days: null, reminder_active: false }],
+    ['select', 'id,title,description,status,due_date,reminder_days,reminder_active,created_at,updated_at,version'],
   ]);
 });
 
@@ -122,7 +129,7 @@ test('adapter aktualizuje warunkowo oczekiwaną wersję przez RPC', async () => 
   assert.deepEqual(calls, [
     ['rpc', 'update_task_if_version', {
       task_id: 'owned', expected_version: 4, new_title: 'Nowy temat', new_description: 'Nowy opis',
-      new_due_date: '2026-12-10', new_status: 'Realizowane',
+      new_due_date: '2026-12-10', new_status: 'Realizowane', new_reminder_days: null, new_reminder_active: false,
     }],
   ]);
 });

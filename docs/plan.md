@@ -33,7 +33,7 @@ Realtime: po zdarzeniu dotyczącym własnego zadania ponownie odczytać autoryzo
 
 ## Kolejność i prace według kart
 
-Statusy: F00 zrobione i zweryfikowane; F01 zrobione; F02 w toku (ręczne sprawdzenie widoku odłożone do czasu implementacji F03); F03 w toku; F04 w toku; F05–F06 do zrobienia; F07 poza MVP. Każda karta kończy się testami, aktualizacją README i planu oraz niezależną Fazą C.
+Statusy: F00 zrobione i zweryfikowane; F01 zrobione; F02 w toku (ręczne sprawdzenie widoku odłożone do czasu implementacji F03); F03 w toku; F04 w toku; F05 weryfikacja otwarta; F06 implementacja gotowa, weryfikacja otwarta; F07 poza MVP. Każda karta kończy się testami, aktualizacją README i planu oraz niezależną Fazą C.
 
 ### F00 — fundament · Wysoki · zrobione i zweryfikowane
 `npm test`, `npm run build` i start Vite przeszły. Git ignoruje `.env` i `.env.local`; `.env.example` zawiera tylko puste wartości. Profil `.codex/config.toml` preferuje MXC i deklaruje odmowę odczytu plików środowiskowych. Test `codex sandbox -P minikanban` zwrócił `PROFILE_OK`; tymczasowa reguła deny dla publicznego `.env.example` dała odmowę odczytu (kod 1), a po jej usunięciu odczyt szablonu przeszedł (kod 0). Nie odczytywano rzeczywistych sekretów. Pierwsza próba starszego trybu elevated kończyła się błędem provisioningu; jawny test MXC poza zagnieżdżoną piaskownicą przeszedł.
@@ -79,10 +79,11 @@ Pliki: `src/features/board/`, `src/services/tasks/`, `supabase/migrations/`, `sc
 3. Testy jednostkowe: 21/21 PASS. Build niezweryfikowany: Vite otrzymał `EPERM` podczas zapisu konfiguracji tymczasowej pod `node_modules/.vite-temp`. Właściciel potwierdził, że po migracji logowanie prowadzi do tablicy. Właściciel zgłosił powodzenie testu izolacji i usunięcia danych testowych; nie traktować tego jako testu CAS ani synchronizacji Realtime. Pozostają testy CAS poza UI, synchronizacja dwóch urządzeń, DELETE, utrata i powrót połączenia oraz ręczna kontrola konfliktu i formularza. Faza C po tych krokach.
 Pliki: `src/services/tasks/`, `src/features/board/`, `supabase/migrations/20261130120000_f05_sync_tasks.sql` i testy.
 
-### F06 — przypomnienia · Wysoki · do zrobienia
-1. Dodać ustawienie do formularzy i widok szczegółów; wymusić reguły aktywacji także poza UI.
-2. Rozdzielić obliczenie lokalnej daty, zapis ostatniego wyświetlenia i migawkę widocznego przypomnienia; zapewnić testowalny zegar.
-3. Testować 0/1 dni, granice dni i terminu, zmiany statusu, usunięcie, dwa urządzenia, restart i awarię pamięci; N3 oraz dostęp A/B poza UI.
+### F06 — przypomnienia · Wysoki · implementacja gotowa, weryfikacja otwarta
+1. Zrobione: formularze tworzenia i edycji zapisują ustawienie przypomnienia; widok szczegółów pokazuje aktywność i liczbę dni. Walidacja UI oraz triggery bazy blokują nową aktywację bez terminu, po terminie lub dla Wykonane, bez automatycznej zmiany zapisanej aktywności.
+2. Zrobione: adapter F05 zapisuje ustawienia w atomowym RPC wersjonowanym. Migracja `20261130130000_f06_reminders.sql` dodaje argumenty i walidację bazodanową. Zastosowano ją w potwierdzonym projekcie testowym `cullnxchimxdrgvnwfab`; rejestr migracji i nowa sygnatura RPC zostały sprawdzone. Po błędzie 42501 dodano migrację `20261130130100_f06_grant_reminder_update_columns.sql`: granty ograniczono do dwóch kolumn przypomnień, a RPC polega na triggerze wersji.
+3. Zrobione: przypomnienia liczą lokalne dni, zapisują wyświetlenia w pamięci przeglądarki per konto i zadanie, pokazują migawki niezależne od późniejszego usunięcia/zmiany oraz respektują limit dzienny. Awaria pamięci pokazuje błąd i wstrzymuje nowe wpisy.
+4. `npm test`: 26/26 PASS; build Vite PASS. Właściciel potwierdził test izolacji i sprzątnięcie danych testowych po zastosowaniu migracji. Po poprawce grantów sprawdzono uprawnienia kolumnowe i bezpieczne wywołanie RPC; właściciel potwierdził udany zapis w aplikacji i widoczne przypomnienie. Pozostają ręczne scenariusze dwóch urządzeń, restartu, przejścia dnia, edycji i awarii pamięci oraz Faza C.
 Pliki: `src/domain/reminders/`, `src/services/reminder-display/`, formularze, migracje i testy.
 
 ### F07 — usuwanie konta i danych · Później
@@ -98,7 +99,7 @@ F07, odzyskiwanie hasła, praca offline i dostosowywanie etapów zgodnie ze spec
 
 ## Następny krok
 
-Dokończyć weryfikację F05: odblokować build Vite, następnie wykonać testy RLS/CAS na dwóch fikcyjnych kontach, sprawdzić synchronizację na dwóch urządzeniach, DELETE oraz rozłączenie i powrót. Ręczny test widoku F02 właściciel odłożył do czasu implementacji F03. Żadnych prawdziwych danych ani wdrożenia produkcyjnego.
+Dokończyć weryfikację F05 i F06: sprawdzić CAS, synchronizację i ręczne scenariusze przypomnień na dwóch fikcyjnych kontach/urządzeniach. Test izolacji i sprzątnięcia danych testowych został potwierdzony przez właściciela. Ręczny test widoku F02 właściciel odłożył do czasu implementacji F03. Żadnych prawdziwych danych ani wdrożenia produkcyjnego.
 
 ## Pytania i blokady
 

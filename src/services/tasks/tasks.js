@@ -1,7 +1,7 @@
 import { normalizeTaskDraft } from '../../domain/taskValidation.js';
 import { TASK_STATUSES } from '../../domain/tasks.js';
 
-const TASK_FIELDS = 'id,title,description,status,due_date,created_at,updated_at,version';
+const TASK_FIELDS = 'id,title,description,status,due_date,reminder_days,reminder_active,created_at,updated_at,version';
 
 function requireTaskClient(client) {
   if (typeof client?.from !== 'function') throw new Error('Klient zadań jest niedostępny.');
@@ -44,6 +44,8 @@ export function createTaskService(client) {
         new_description: task.description,
         new_due_date: task.due_date,
         new_status: draft.status,
+        new_reminder_days: task.reminder_days,
+        new_reminder_active: task.reminder_active,
       });
       if (error) throw error;
       if (!Array.isArray(data) || data.length === 0) {
